@@ -1,0 +1,247 @@
+name: CI
+
+# - À chaque envoi de code : tests, puis compilation Windows et Android
+#   (fichiers téléchargeables dans l'onglet Actions, rubrique « Artifacts »).
+# - À chaque tag v* (v1.0.0, v1.1.0...) : même chose, puis publication dans la
+#   page Releases du dépôt (installateur .exe, .zip portable, .apk).
+# - Bouton « Run workflow » (onglet Actions) : compilation à la demande ; avec
+#   une version (ex. v1.0.1), la Release correspondante est créée ou mise à jour.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version à publier (ex. v1.0.1). Laisser vide pour compiler sans publier.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event.inputs.version }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+      code: ${{ steps.v.outputs.code }}
+      tag: ${{ steps.v.outputs.tag }}
+      publish: ${{ steps.v.outputs.publish }}
+      label: ${{ steps.v.outputs.label }}
+    steps:
+      - id: v
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN: ${{ github.run_number }}
+        run: |
+          TAG=""
+          if [[ "$REF" == refs/tags/v* ]]; then TAG="$REF_NAME"; fi
+          if [[ -n "$INPUT_VERSION" ]]; then TAG="$INPUT_VERSION"; fi
+          if [[ -n "$TAG" ]]; then
+            if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "::error::Version invalide : $TAG (format attendu : v1.2.3)"
+              exit 1
+            fi
+            NAME="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+            CODE=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "label=$TAG" >> "$GITHUB_OUTPUT"
+          else
+            NAME="0.0.$RUN"
+            CODE="$RUN"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "label=dev$RUN" >> "$GITHUB_OUTPUT"
+          fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Version $NAME (code $CODE), tag « $TAG »"
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      # Les tests utilisent la bibliothèque SQLite du système (voir pubspec.yaml).
+      - name: SQLite pour les tests
+        run: sudo apt-get update -q && sudo apt-get install -y -q libsqlite3-dev
+      - run: flutter pub get
+      - run: dart run build_runner build
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    name: Android (.apk)
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Clé de signature
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning title=Signature Android::Secrets absents : l'APK est signé avec une clé temporaire. Ajoute les 4 secrets ANDROID_* (voir README) puis relance la compilation."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - run: flutter pub get
+      - run: dart run build_runner build
+      - name: Compilation
+        run: >
+          flutter build apk --release
+          --build-name=${{ needs.version.outputs.name }}
+          --build-number=${{ needs.version.outputs.code }}
+          --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
+      - name: Nom du fichier
+        run: |
+          mkdir -p dist
+          mv build/app/outputs/flutter-apk/app-release.apk "dist/briquotheque-${{ needs.version.outputs.label }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*.apk
+          if-no-files-found: error
+
+  windows:
+    name: Windows (.exe)
+    needs: [version, test]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build
+      - name: Compilation
+        run: >
+          flutter build windows --release
+          --build-name=${{ needs.version.outputs.name }}
+          --build-number=${{ needs.version.outputs.code }}
+          --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
+      - name: Bibliothèques Visual C++ jointes (PC qui ne les ont pas)
+        shell: pwsh
+        run: |
+          $dest = "build/windows/x64/runner/Release"
+          foreach ($dll in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
+            $src = Join-Path $env:WINDIR "System32\$dll"
+            if (Test-Path $src) { Copy-Item $src $dest -Force }
+          }
+          Get-ChildItem $dest | Select-Object Name, Length | Format-Table
+      - name: Archive portable (.zip)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "dist/briquotheque-${{ needs.version.outputs.label }}-windows-portable.zip"
+      - name: Installateur (.exe)
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          }
+          $release = (Resolve-Path "build/windows/x64/runner/Release").Path
+          $out = (Resolve-Path "dist").Path
+          & $iscc "/DAppVersion=${{ needs.version.outputs.name }}" "/DSourceDir=$release" "/DOutputDir=$out" "/DOutputName=briquotheque-setup-${{ needs.version.outputs.label }}" "windows/installer/briquotheque.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publication (Releases)
+    needs: [version, android, windows]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Notes de version
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+          SIGNED: ${{ needs.android.outputs.signed }}
+        run: |
+          if [ "$SIGNED" = "true" ]; then
+            SIGNATURE="L'APK est signé avec la clé du dépôt : les versions suivantes s'installeront par-dessus celle-ci."
+          else
+            SIGNATURE="⚠️ Cet APK est signé avec une clé temporaire (secrets ANDROID_* absents). Ajoute les secrets puis relance la compilation de cette version avant d'installer l'application sur le téléphone."
+          fi
+          cat > notes.md <<EOF
+          ## Fichiers
+
+          - **Windows, installateur** : \`briquotheque-setup-$TAG.exe\`. Double-cliquer pour installer.
+          - **Windows, sans installation** : \`briquotheque-$TAG-windows-portable.zip\`. Décompresser, puis lancer \`briquotheque.exe\`.
+          - **Android** : \`briquotheque-$TAG.apk\`.
+
+          ## Installation
+
+          **Windows.** L'installateur n'est pas signé : Windows peut afficher « Windows a protégé votre ordinateur ». Cliquer sur « Informations complémentaires », puis « Exécuter quand même ». Aucun droit d'administrateur n'est demandé.
+
+          **Android.** Télécharger le fichier .apk sur le téléphone, l'ouvrir, puis autoriser l'installation depuis cette source si Android le demande.
+
+          $SIGNATURE
+
+          ## Mise à jour
+
+          Installer la nouvelle version par-dessus l'ancienne : la collection est conservée. Avant une mise à jour, exporter la collection (Réglages > Exporter la collection) reste une bonne précaution.
+          EOF
+          sed -i 's/^          //' notes.md
+          cat notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          name: Briquothèque ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          body_path: notes.md
+          files: dist/*
+          fail_on_unmatched_files: true

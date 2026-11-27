@@ -1,0 +1,55 @@
+name: collection_briques
+description: "Briquothèque : gestion d'une collection de sets de construction, hors ligne, pour Windows et Android."
+publish_to: 'none'
+
+# La version affichée et le numéro de build Android (versionCode).
+# Le workflow GitHub remplace ces valeurs à partir du tag (v1.2.3 -> 1.2.3+10203).
+version: 1.0.0+10000
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.11.1
+  # Base de données
+  drift: ^2.35.4
+  sqlite3: ^3.9.2
+  # État de l'application
+  flutter_riverpod: ^3.5.0
+  # Identifiants
+  uuid: ^4.6.0
+  # Code-barres (Android)
+  mobile_scanner: ^7.5.0
+  # Photos
+  flutter_image_compress: ^2.5.1
+  image_picker: ^1.2.4
+  image: ^4.13.1
+  # Archive, fichiers, partage
+  archive: ^4.7.1
+  file_picker: ^13.4.1
+  share_plus: ^13.3.1
+  path_provider: ^2.1.6
+  open_filex: ^5.0.0
+  url_launcher: ^6.3.3
+  # Rebrickable, Brickset
+  http: ^1.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.35.3
+  build_runner: ^2.17.1
+
+flutter:
+  uses-material-design: true
+
+# SQLite est fourni avec l'application (Windows, Android). Sous Linux, utilisé
+# uniquement pour lancer les tests, on se sert de la bibliothèque du système.
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        linux: system

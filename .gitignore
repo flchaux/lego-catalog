@@ -1,0 +1,32 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.g.dart.bak
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Android : clé de signature, jamais dans le dépôt
+android/key.properties
+android/app/upload-keystore.jks
+*.jks
+*.keystore
+android/local.properties
+android/.gradle/
+
+# Windows
+windows/flutter/ephemeral/
+
+# Système
+.DS_Store
+Thumbs.db
+
+# Fichiers produits par la compilation et l'installateur
+dist/
