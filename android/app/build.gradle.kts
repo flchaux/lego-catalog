@@ -49,6 +49,13 @@ android {
         }
     }
 
+    lint {
+        // L'analyse « lint » des versions publiées échoue sur certaines
+        // bibliothèques avec les outils Android récents : désactivée, elle
+        // n'est pas nécessaire pour produire l'APK.
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             signingConfig =
