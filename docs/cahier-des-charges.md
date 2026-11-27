@@ -1,4 +1,4 @@
-# Cahier des charges : application de collection Lego
+# Cahier des charges : Briquothèque, application de collection de sets
 
 ## Objectif et périmètre
 
@@ -9,7 +9,7 @@ L'application gère une collection personnelle de sets de construction (Lego et 
 - Échange entre appareils : export d'une archive .zip, puis import avec fusion sur l'autre appareil.
 - Saisie : sur les deux appareils. Le téléphone sert aussi à ajouter un set en magasin par scan du code-barres ou saisie du numéro.
 - Langue de l'interface : français.
-- Le nom de l'application ne contient pas le mot LEGO, qui est une marque déposée.
+- Le nom de l'application ne contient pas le mot LEGO, qui est une marque déposée. Nom retenu : **Briquothèque**.
 
 ## Choix techniques
 
@@ -17,11 +17,13 @@ L'application est écrite en Flutter (langage Dart), avec un seul code pour Wind
 
 | Besoin | Bibliothèque |
 | --- | --- |
-| Base de données SQLite | drift + sqlite3_flutter_libs |
+| Interface Material | material_ui (sorti du SDK Flutter depuis la version 3.47) |
+| Base de données SQLite | drift + sqlite3 (version 3, successeur de sqlite3_flutter_libs, abandonné) |
 | État de l'application | riverpod |
 | Identifiants uniques | uuid |
 | Scan de code-barres (Android) | mobile_scanner |
-| Réduction des photos | flutter_image_compress |
+| Réduction des photos | flutter_image_compress (Android), image (Windows, où flutter_image_compress ne fonctionne pas) |
+| Prise de photo (Android) | image_picker |
 | Archive d'export | archive |
 | Choix d'un fichier à importer | file_picker |
 | Partage de l'archive (Android) | share_plus |
@@ -45,6 +47,7 @@ Toutes les tables ont trois colonnes communes : `id` (UUID), `updated_at` (date 
 
 | Champ | Type | Remarque |
 | --- | --- | --- |
+| created_at | horodatage | Date d'ajout (tri « date d'ajout ») |
 | brand | texte | Lego par défaut, liste modifiable (Cobi, Bluebrixx, Mega...) |
 | set_number | texte | Avec suffixe de version : 75192-1 |
 | name | texte | Nom officiel |
@@ -56,23 +59,27 @@ Toutes les tables ont trois colonnes communes : `id` (UUID), `updated_at` (date 
 | description | texte | Description officielle |
 | image_path | texte | Image officielle, chemin relatif |
 | source | liste | rebrickable ou manuel |
+| image_url | texte | Adresse de l'image officielle tant qu'elle n'est pas téléchargée |
+| inventory_loaded | booléen | Inventaire téléchargé de Rebrickable |
+| brickset_checked | booléen | Description déjà cherchée sur Brickset |
 
 ### Table copy (exemplaire)
 
 | Champ | Type | Remarque |
 | --- | --- | --- |
+| created_at | horodatage | Date d'ajout |
 | set_id | UUID | Lien vers la fiche |
 | status | liste | Possédé, souhaité, vendu |
-| origin | liste | Achat neuf, achat d'occasion, cadeau, autre |
+| origin | liste | Provenance : achat neuf, achat d'occasion, cadeau, autre |
 | purchase_place | texte | Magasin ou site |
 | purchase_date | date | |
-| purchase_price | décimal | En euros |
-| estimated_value | décimal | En euros, saisie manuelle d'après le guide des prix BrickLink |
+| purchase_price_cents | entier | En centimes d'euro (évite les erreurs d'arrondi) |
+| estimated_value_cents | entier | En centimes d'euro, saisie manuelle d'après le guide des prix BrickLink |
 | condition | liste | Neuf scellé, neuf ouvert, monté, démonté trié, démonté en vrac, incomplet |
 | box_state | liste | Absente, abîmée, bon état, scellée |
 | instructions_state | liste | Absente, abîmée, bon état |
-| stickers_applied | booléen | Autocollants posés ou non |
-| extras | texte | Éléments supplémentaires |
+| stickers_applied | booléen | Autocollants posés ou non (vide : non renseigné) |
+| extras | texte | Éléments supplémentaires, texte libre |
 | storage_location | texte | Lieu de rangement |
 | pc_folder_path | texte | Chemin d'un dossier sur le PC, masqué sur Android |
 | notes | texte | Notes personnelles |
@@ -86,8 +93,11 @@ Toutes les tables ont trois colonnes communes : `id` (UUID), `updated_at` (date 
 | set_part | Inventaire officiel d'un set importé de Rebrickable : référence de pièce, couleur, quantité, pièce de rechange ou non, références BrickLink de la pièce et de la couleur. |
 | missing_part | Pièces manquantes d'un exemplaire : référence, couleur, quantité manquante. |
 | brand | Liste des marques modifiable par l'utilisateur. |
+| barcode | Codes-barres mémorisés : code EAN ou UPC de la boîte, numéro du set. |
 
-Une table `meta` contient le numéro de version du schéma et l'identifiant de l'appareil.
+Une table `meta` contient le numéro de version du schéma et l'identifiant de l'appareil. Elle n'est pas fusionnée.
+
+Les lignes qui peuvent être créées séparément sur les deux appareils pour la même chose (fiche d'un set du catalogue, marque, pièce d'inventaire, pièce manquante, code-barres) reçoivent un UUID calculé à partir de leur contenu (UUID version 5). Les deux appareils produisent alors le même identifiant, et la fusion ne crée pas de doublon. Une modification ne recule jamais `updated_at`, même si l'horloge de l'appareil a reculé.
 
 ## Écrans
 
@@ -106,12 +116,18 @@ L'application compte six écrans. Sur PC, la liste et la fiche s'affichent côte
 
 La recherche d'un set fonctionne hors ligne grâce à une copie locale de la liste des sets. Le détail (image, inventaire) est téléchargé à la demande, puis conservé.
 
-1. Mise à jour du catalogue, lancée depuis les réglages : téléchargement des fichiers sets.csv et themes.csv de la page [Rebrickable Downloads](https://rebrickable.com/downloads/), puis chargement dans une table de recherche séparée de la collection. Ces deux fichiers pèsent quelques mégaoctets.
+1. Mise à jour du catalogue, lancée depuis les réglages : téléchargement des fichiers sets.csv et themes.csv de la page [Rebrickable Downloads](https://rebrickable.com/downloads/), puis chargement dans une base de recherche séparée de la collection (fichier catalog.sqlite, ni exporté ni fusionné). Les petits fichiers inventories.csv et inventory_minifigs.csv servent à compter les minifigs de chaque set. L'ensemble pèse quelques mégaoctets.
 2. Ajout d'un set : recherche locale par numéro ou par nom, puis copie des données dans la table set.
-3. Au même moment, si l'appareil est connecté : appel de l'API Rebrickable v3 pour télécharger l'image officielle et l'inventaire des pièces. Sans connexion, ces téléchargements sont mis en attente et relancés plus tard.
+3. Au même moment, si l'appareil est connecté : téléchargement de l'image officielle (adresse fournie par sets.csv, sans clé) et appel de l'API Rebrickable v3 pour l'inventaire des pièces, pièces des minifigs comprises (clé API saisie dans les réglages). Sans connexion, ces téléchargements restent en attente et sont relancés au démarrage, toutes les 10 minutes, ou par un bouton.
 4. Les fichiers d'inventaire complets de Rebrickable (plusieurs centaines de mégaoctets) ne sont pas importés.
 
-Le scan du code-barres lit le code EAN de la boîte. Rebrickable ne permet pas de retrouver un set par son EAN : la source de correspondance est à vérifier au moment du développement (API Brickset, ou lecture du numéro imprimé sur la boîte par reconnaissance de texte). En attendant, l'ajout se fait par saisie du numéro.
+Le scan du code-barres (téléphone) lit le code EAN ou UPC de la boîte. Rebrickable ne permet pas de retrouver un set par son code-barres. Correspondance retenue :
+
+1. l'application cherche d'abord dans ses codes-barres mémorisés (table barcode, échangée entre appareils) ;
+2. sinon, si une clé API Brickset est saisie dans les réglages, elle interroge Brickset (méthode getSets) ;
+3. sinon, l'utilisateur tape le numéro imprimé sur la boîte, une seule fois : le code est mémorisé.
+
+Avec la même clé, Brickset fournit aussi la description officielle des sets, absente de Rebrickable.
 
 Les images de Rebrickable servent à un usage personnel. Leurs conditions d'utilisation sont à relire avant toute diffusion publique de l'application.
 
@@ -158,16 +174,16 @@ Les deux versions sont compilées par GitHub Actions, sans PC Windows ni Android
 
 | Job | Machine | Commande | Résultat |
 | --- | --- | --- | --- |
-| Windows | windows-latest | flutter build windows --release | Dossier Release compressé en .zip |
+| Windows | windows-latest | flutter build windows --release | Installateur .exe (Inno Setup, sans droits d'administrateur) et dossier Release compressé en .zip portable, avec les bibliothèques Visual C++ |
 | Android | ubuntu-latest | flutter build apk --release | .apk signé |
 | Tests | ubuntu-latest | flutter test | Bloque la publication en cas d'échec |
 
-- Déclenchement : à chaque tag `v*` (v0.1.0, v0.2.0...). Les tests tournent aussi à chaque envoi de code.
+- Déclenchement : à chaque envoi sur `main`, compilation complète (fichiers dans l'onglet Actions). À chaque tag `v*` (v1.0.0, v1.1.0...) ou lancement manuel avec une version, publication dans la page Releases.
 - Signature Android : une clé créée une fois, stockée dans les secrets du dépôt. Il faut toujours la même clé, sinon Android refuse d'installer une mise à jour par-dessus la version précédente. Une copie de la clé est à garder hors de GitHub.
 - Coût : gratuit et sans limite sur un dépôt public. Sur un dépôt privé, le compte gratuit dispose d'un quota mensuel, et une minute sur Windows en consomme deux ([documentation GitHub](https://docs.github.com/en/billing/managing-billing-for-github-actions/about-billing-for-github-actions)). Le quota suffit pour plusieurs dizaines de compilations par mois.
 - Claude Code peut développer sur n'importe quelle machine, y compris dans le cloud : il lance les tests en local et laisse GitHub produire les exécutables.
 
-Installation : sur Windows, décompresser le .zip et lancer l'exécutable. Sur Android, ouvrir le .apk et autoriser l'installation depuis cette source.
+Installation : sur Windows, lancer l'installateur (ou décompresser le .zip portable et lancer briquotheque.exe). Sur Android, ouvrir le .apk et autoriser l'installation depuis cette source.
 
 ## Ordre de développement
 
@@ -180,10 +196,12 @@ Le développement se fait en six lots. Chaque lot se termine par une version ins
 5. Inventaire : téléchargement de la liste des pièces, saisie des pièces manquantes, export Wanted List BrickLink.
 6. Compléments : scan du code-barres, compteurs et statistiques, export de la collection en CSV.
 
-## Points à confirmer
+## Points tranchés
 
-- [ ] Origine : le document la traite comme la provenance (achat neuf, occasion, cadeau). À corriger s'il s'agit d'autre chose.
-- [ ] Éléments supplémentaires : un champ texte libre en attendant de savoir ce qu'il doit contenir.
-- [ ] Dépôt GitHub public ou privé.
-- [ ] Nom de l'application (nom provisoire du paquet : collection_briques).
-- [ ] Source de correspondance entre code-barres EAN et numéro de set (lot 6).
+- [x] Origine : c'est bien la provenance (achat neuf, achat d'occasion, cadeau, autre).
+- [x] Éléments supplémentaires : texte libre.
+- [x] Dépôt GitHub : public (flchaux/lego-catalog), compilations gratuites et illimitées.
+- [x] Nom de l'application : Briquothèque. Le nom technique du paquet reste collection_briques (identifiant Android fr.chaux.collection_briques, à ne plus modifier).
+- [x] Code-barres : codes mémorisés, puis Brickset si une clé est saisie, sinon saisie unique du numéro (voir « Catalogue Rebrickable »).
+- [x] Bibliothèques ajoutées avec accord : image_picker, image, sqlite3 version 3 (à la place de sqlite3_flutter_libs).
+- [x] Signature Android : clé générée pour l'utilisateur, à ranger dans les quatre secrets du dépôt.

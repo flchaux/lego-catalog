@@ -353,17 +353,23 @@ class _PartRow extends StatelessWidget {
         fallback: Center(child: ColorDot(part.colorRgb, size: 28)),
       ),
       title: Text(part.partName, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Row(
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ColorDot(part.colorRgb),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              '${part.colorName} · ${part.partNum} · prévu ${part.quantity}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+          Row(
+            children: [
+              ColorDot(part.colorRgb),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  part.colorName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ),
+          Text('Réf. ${part.partNum} · prévue(s) : ${part.quantity}'),
         ],
       ),
       trailing: Row(

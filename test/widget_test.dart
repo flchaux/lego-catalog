@@ -30,7 +30,10 @@ class TestApp {
   final AppDatabase db;
   final CatalogDatabase catalog;
 
-  Future<void> pump(WidgetTester tester, {Size size = const Size(420, 860)}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = const Size(420, 860),
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     final paths = AppPaths(root);

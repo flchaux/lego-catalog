@@ -1,14 +1,14 @@
-# Fonctionnalités : application de collection Lego
+# Fonctionnalités : Briquothèque
 
-L'application répertorie une collection de sets de construction (Lego et autres marques) sur PC Windows et sur téléphone Android. Elle fonctionne sans connexion et sans compte, et les deux appareils s'échangent la collection par un fichier.
+Briquothèque répertorie une collection de sets de construction (Lego et autres marques) sur PC Windows et sur téléphone Android. Elle fonctionne sans connexion et sans compte, et les deux appareils s'échangent la collection par un fichier.
 
 ## Catalogue et ajout des sets
 
 L'application contient la liste de tous les sets Lego existants, issue du site Rebrickable. Pour ajouter un set, il suffit de taper son numéro ou une partie de son nom : la fiche se remplit seule avec le nom, le thème et le sous-thème, l'année de sortie, le nombre de pièces, le nombre de minifigs, la description et l'image officielle.
 
-- La recherche dans le catalogue fonctionne sans connexion. L'image et la liste des pièces se téléchargent dès que l'appareil est connecté.
+- La recherche dans le catalogue fonctionne sans connexion. L'image et la liste des pièces se téléchargent dès que l'appareil est connecté. La liste des pièces demande une clé Rebrickable gratuite, la description officielle une clé Brickset gratuite ; toutes deux se saisissent dans les réglages.
 - Les variantes d'un même numéro (75192-1, 75192-2) sont distinguées.
-- Sur téléphone, le scan du code-barres de la boîte lance la recherche.
+- Sur téléphone, le scan du code-barres de la boîte lance la recherche. Un code inconnu se tape une seule fois (numéro imprimé sur la boîte) : l'application le retient pour les fois suivantes. Avec une clé Brickset (gratuite), elle le retrouve seule.
 - Les sets d'autres marques (Cobi, Bluebrixx, Mega...) ou absents du catalogue se saisissent à la main. La liste des marques est modifiable.
 - Le catalogue se met à jour depuis les réglages pour intégrer les nouveautés.
 

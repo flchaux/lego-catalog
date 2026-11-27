@@ -30,3 +30,6 @@ Thumbs.db
 
 # Fichiers produits par la compilation et l'installateur
 dist/
+
+# Captures de contrôle (flutter test --update-goldens test_screens/)
+test_screens/goldens/

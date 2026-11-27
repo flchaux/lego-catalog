@@ -89,10 +89,21 @@ class SettingsStore {
     return const AppSettings();
   }
 
-  Future<void> save(AppSettings settings) async {
+  Future<void> _queue = Future.value();
+
+  /// Enregistre les réglages. Les enregistrements sont faits l'un après
+  /// l'autre (une saisie au clavier en déclenche plusieurs à la suite).
+  Future<void> save(AppSettings settings) {
+    final next = _queue.then((_) => _write(settings)).catchError((Object _) {});
+    _queue = next;
+    return next;
+  }
+
+  Future<void> _write(AppSettings settings) async {
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString(
       const JsonEncoder.withIndent('  ').convert(settings.toJson()),
+      flush: true,
     );
     await tmp.rename(file.path);
   }

@@ -332,27 +332,43 @@ class _StatusBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    String label(CopyStatus s) {
-      final n = counts?[s];
-      return n == null ? s.plural : '${s.plural} ($n)';
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Sur un écran étroit, les nombres sont omis pour que tout tienne.
+        final narrow = constraints.maxWidth < 520;
+        String label(CopyStatus s) {
+          final n = counts?[s];
+          return n == null || narrow ? s.plural : '${s.plural} ($n)';
+        }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: SegmentedButton<String>(
-        showSelectedIcon: false,
-        style: const ButtonStyle(visualDensity: VisualDensity.compact),
-        segments: [
-          for (final s in CopyStatus.values)
-            ButtonSegment(value: s.code, label: Text(label(s))),
-          const ButtonSegment(value: 'tous', label: Text('Tous')),
-        ],
-        selected: {selected},
-        onSelectionChanged: (v) => ref
-            .read(settingsProvider.notifier)
-            .change((s) => s.copyWith(statusFilter: v.first)),
-      ),
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              showSelectedIcon: false,
+              style: ButtonStyle(
+                visualDensity: VisualDensity.compact,
+                padding: WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: narrow ? 4 : 12),
+                ),
+              ),
+              segments: [
+                for (final s in CopyStatus.values)
+                  ButtonSegment(
+                    value: s.code,
+                    label: Text(label(s), maxLines: 1, softWrap: false),
+                  ),
+                const ButtonSegment(value: 'tous', label: Text('Tous')),
+              ],
+              selected: {selected},
+              onSelectionChanged: (v) => ref
+                  .read(settingsProvider.notifier)
+                  .change((s) => s.copyWith(statusFilter: v.first)),
+            ),
+          ),
+        );
+      },
     );
   }
 }
