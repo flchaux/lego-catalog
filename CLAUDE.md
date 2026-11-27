@@ -27,6 +27,7 @@ Flutter 3.50.1 (canal stable, version fixée dans le workflow), Dart 3.14.
 - Interface : `package:material_ui/material_ui.dart` (Material est sorti du SDK depuis Flutter 3.47 ; `package:flutter/material.dart` est obsolète). Localisation : `GlobalMaterialLocalizations.delegates`, langue française.
 - Bibliothèques : drift + sqlite3 (version 3, qui remplace sqlite3_flutter_libs abandonné), flutter_riverpod, uuid, mobile_scanner, flutter_image_compress (Android), image (réduction des photos sous Windows), image_picker (appareil photo), archive, file_picker, share_plus, path_provider, open_filex, url_launcher, http. Pas d'autre dépendance sans le demander.
 - Sous Linux (tests uniquement), sqlite3 utilise la bibliothèque du système (`hooks.user_defines` dans pubspec.yaml).
+- Android : compilation avec Java 21 (AGP 9). Lors d'une montée de version de Flutter, surveiller l'avertissement « plugins that apply Kotlin Gradle Plugin » visant flutter_image_compress : s'il devient bloquant, réduire les photos Android avec les options maxWidth et maxHeight d'image_picker.
 
 ## Organisation du code
 
