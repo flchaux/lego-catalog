@@ -386,6 +386,12 @@ void main() {
     );
     await settle(tester);
     await shot('05-inventaire');
+    await tester.tap(find.byTooltip('Trier'));
+    await settle(tester);
+    await shot('05b-inventaire-tri');
+    await tester.tap(find.text('Nom (alphabétique)'));
+    await settle(tester);
+    await shot('05c-inventaire-par-nom');
 
     nav.push(MaterialPageRoute<void>(builder: (_) => const AddSetScreen()));
     await settle(tester);
