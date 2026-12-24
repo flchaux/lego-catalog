@@ -7,7 +7,7 @@ const String appName = 'Briquothèque';
 /// (--dart-define=APP_VERSION=1.2.3).
 const String appVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '1.0.0',
+  defaultValue: '1.1.0',
 );
 
 /// Type d'appareil, inscrit dans le manifeste des exports.

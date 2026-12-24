@@ -109,7 +109,7 @@ L'application compte six écrans. Sur PC, la liste et la fiche s'affichent côte
 | Fiche d'un set | Image, données catalogue, liste des exemplaires possédés, pièces jointes, bouton « Voir sur BrickLink ». |
 | Fiche d'un exemplaire | Tous les champs de la table copy, photos, pièces jointes, accès à l'inventaire. |
 | Ajout d'un set | Saisie du numéro ou scan (Android), recherche dans le catalogue, puis création de la fiche et d'un premier exemplaire. Saisie manuelle complète si le set est absent du catalogue. |
-| Inventaire | Liste des pièces du set avec image et couleur. Pour chaque pièce, saisie de la quantité manquante. Export des pièces manquantes au format Wanted List de BrickLink. |
+| Inventaire | Liste des pièces du set avec image et couleur. Tri au choix, mémorisé sur l'appareil : couleur (par défaut, pièces regroupées sous un titre par couleur, couleurs voisines côte à côte, du noir au blanc puis de l'arc-en-ciel, transparentes à la fin), nom, référence, quantité prévue, manquantes en premier. Les pièces de rechange restent à la fin. Pour chaque pièce, saisie de la quantité manquante. Export des pièces manquantes au format Wanted List de BrickLink. |
 | Réglages | Clé API Rebrickable, mise à jour du catalogue, export, import, liste des marques. |
 
 ## Catalogue Rebrickable

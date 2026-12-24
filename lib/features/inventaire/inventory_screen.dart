@@ -8,13 +8,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/format.dart';
 import '../../app/providers.dart';
-import '../../data/catalog_database.dart' show normalizeSearch;
 import '../../data/database.dart';
 import '../../data/queries.dart';
 import '../../services/bricklink.dart';
 import '../../widgets/common.dart';
 import '../../widgets/deliver_file.dart';
 import '../../widgets/images.dart';
+import 'inventory_sort.dart';
 
 /// Inventaire d'un set et pièces manquantes d'un exemplaire.
 class InventoryScreen extends ConsumerStatefulWidget {
@@ -30,9 +30,6 @@ class InventoryScreen extends ConsumerStatefulWidget {
 class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   bool _onlyMissing = false;
   String _query = '';
-
-  String _key(String partNum, int colorId, bool spare) =>
-      '$partNum|$colorId|${spare ? 1 : 0}';
 
   Future<void> _download(SetEntry set) async {
     final settings = ref.read(settingsProvider);
@@ -160,25 +157,41 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
     final missingByKey = {
       for (final m in missing)
-        _key(m.partNum, m.colorId, m.isSpare): m.quantity,
+        partKey(m.partNum, m.colorId, m.isSpare): m.quantity,
     };
+    final sort = InventorySort.of(ref.watch(settingsProvider).inventorySort);
     final totalParts = parts
         .where((p) => !p.isSpare)
         .fold<int>(0, (s, p) => s + p.quantity);
     final totalMissing = missing.fold<int>(0, (s, m) => s + m.quantity);
-    final q = normalizeSearch(_query);
-    final visible = parts.where((p) {
-      final m = missingByKey[_key(p.partNum, p.colorId, p.isSpare)] ?? 0;
-      if (_onlyMissing && m == 0) return false;
-      if (q.isEmpty) return true;
-      return normalizeSearch('${p.partNum} ${p.partName} ${p.colorName}')
-          .contains(q);
-    }).toList();
+    final items = buildInventoryList(
+      parts: parts,
+      missingByKey: missingByKey,
+      sort: sort,
+      query: _query,
+      onlyMissing: _onlyMissing,
+    );
 
     return Scaffold(
       appBar: AppBar(
         title: Text('Inventaire${set == null ? '' : ' · ${set.setNumber}'}'),
         actions: [
+          if (parts.isNotEmpty)
+            PopupMenuButton<InventorySort>(
+              tooltip: 'Trier',
+              icon: const Icon(Icons.sort),
+              onSelected: (v) => ref
+                  .read(settingsProvider.notifier)
+                  .change((s) => s.copyWith(inventorySort: v.code)),
+              itemBuilder: (_) => [
+                for (final option in InventorySort.values)
+                  CheckedPopupMenuItem(
+                    value: option,
+                    checked: option == sort,
+                    child: Text(option.label),
+                  ),
+              ],
+            ),
           if (parts.isNotEmpty)
             PopupMenuButton<String>(
               onSelected: (v) async {
@@ -270,7 +283,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   ),
                   child: Text(
                     '${plural(totalParts, 'pièce')} · '
-                    '${totalMissing == 0 ? 'aucune manquante' : plural(totalMissing, 'manquante')}',
+                    '${totalMissing == 0 ? 'aucune manquante' : plural(totalMissing, 'manquante')}'
+                    ' · tri ${sort.shortLabel}',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w500,
                     ),
@@ -301,33 +315,62 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 Expanded(
                   child: ListView.builder(
                     padding: const EdgeInsets.only(bottom: 96),
-                    itemCount: visible.length,
-                    itemBuilder: (context, i) {
-                      final p = visible[i];
-                      final m =
-                          missingByKey[_key(p.partNum, p.colorId, p.isSpare)] ??
-                          0;
-                      final showSpareHeader =
-                          p.isSpare && (i == 0 || !visible[i - 1].isSpare);
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (showSpareHeader)
-                            const SectionTitle('Pièces de rechange'),
-                          _PartRow(
-                            part: p,
-                            missing: m,
-                            onChanged: (value) => ref
-                                .read(databaseProvider)
-                                .setMissing(widget.copyId, p, value),
-                          ),
-                        ],
-                      );
+                    itemCount: items.length,
+                    itemBuilder: (context, i) => switch (items[i]) {
+                      final InventoryHeader h when h.isSection => SectionTitle(
+                        h.title,
+                      ),
+                      final InventoryHeader h => _ColorHeader(header: h),
+                      final InventoryPartItem item => _PartRow(
+                        part: item.part,
+                        missing: item.missing,
+                        onChanged: (value) => ref
+                            .read(databaseProvider)
+                            .setMissing(widget.copyId, item.part, value),
+                      ),
                     },
                   ),
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// Titre d'un groupe de couleur (tri par couleur).
+class _ColorHeader extends StatelessWidget {
+  const _ColorHeader({required this.header});
+
+  final InventoryHeader header;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final quantity = header.quantity;
+    return Container(
+      color: theme.colorScheme.surfaceContainerHigh,
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: Row(
+        children: [
+          ColorDot(header.colorRgb, size: 16),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              header.title,
+              style: theme.textTheme.titleSmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (quantity != null)
+            Text(
+              plural(quantity, 'pièce'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

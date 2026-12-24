@@ -6,6 +6,7 @@ import 'package:collection_briques/app/providers.dart';
 import 'package:collection_briques/data/catalog_database.dart';
 import 'package:collection_briques/data/database.dart';
 import 'package:collection_briques/data/queries.dart';
+import 'package:collection_briques/features/inventaire/inventory_screen.dart';
 import 'package:collection_briques/services/app_paths.dart';
 import 'package:collection_briques/services/settings_store.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -155,6 +156,76 @@ void main() {
     );
     expect(find.text('Inclure les PDF'), findsOneWidget);
     expect(find.text('Importer une archive'), findsOneWidget);
+    await app.close(tester);
+  });
+  testWidgets('inventaire : tri par couleur par défaut, puis par nom', (
+    tester,
+  ) async {
+    final app = TestApp(root);
+    final setId = await app.db.createSet(
+      const SetsCompanion(
+        setNumber: Value('75192-1'),
+        name: Value('Millennium Falcon'),
+        source: Value('rebrickable'),
+        inventoryLoaded: Value(true),
+      ),
+    );
+    final copyId = await app.db.createCopy(setId, const CopiesCompanion());
+    await app.db.replaceInventory(setId, const [
+      InventoryPart(
+        partNum: '3001',
+        partName: 'Brick 2 x 4',
+        colorId: 4,
+        colorName: 'Red',
+        colorRgb: 'C91A09',
+        quantity: 2,
+      ),
+      InventoryPart(
+        partNum: '3023',
+        partName: 'Plate 1 x 2',
+        colorId: 0,
+        colorName: 'Black',
+        colorRgb: '05131D',
+        quantity: 10,
+      ),
+      InventoryPart(
+        partNum: '3069b',
+        partName: 'Tile 1 x 2',
+        colorId: 4,
+        colorName: 'Red',
+        colorRgb: 'C91A09',
+        quantity: 3,
+      ),
+    ]);
+    await app.pump(tester, size: const Size(420, 900));
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => InventoryScreen(setId: setId, copyId: copyId),
+      ),
+    );
+    await settle(tester);
+
+    // Par défaut : groupes de couleur, le noir avant le rouge.
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(find.textContaining('tri par couleur'), findsOneWidget);
+    // Titres de groupe : couleur et nombre de pièces du groupe.
+    expect(find.text('10 pièces'), findsOneWidget);
+    expect(find.text('5 pièces'), findsOneWidget);
+    expect(top('10 pièces'), lessThan(top('5 pièces')));
+    expect(top('Plate 1 x 2'), lessThan(top('Brick 2 x 4')));
+
+    // Tri par nom : plus de titres de couleur, ordre alphabétique.
+    await tester.tap(find.byTooltip('Trier'));
+    await settle(tester);
+    await tester.tap(find.text('Nom (alphabétique)'));
+    await settle(tester);
+    expect(find.textContaining('tri par nom'), findsOneWidget);
+    expect(find.text('10 pièces'), findsNothing);
+    expect(top('Brick 2 x 4'), lessThan(top('Plate 1 x 2')));
+    expect(top('Plate 1 x 2'), lessThan(top('Tile 1 x 2')));
     await app.close(tester);
   });
 }

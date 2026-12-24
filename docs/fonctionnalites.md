@@ -66,6 +66,8 @@ Sur PC, la fiche du set sélectionné s'affiche à côté de la liste.
 
 Pour chaque set issu du catalogue, l'application affiche la liste complète des pièces avec leur image, leur couleur et la quantité prévue. On y note les pièces qui manquent à un exemplaire, et la fiche affiche ensuite le total manquant.
 
+Le bouton de tri range la liste par couleur (choix par défaut : les pièces d'une même couleur sont regroupées sous un titre, et les couleurs voisines se suivent), par nom, par référence, par quantité prévue, ou avec les pièces manquantes en premier. L'application retient le dernier tri choisi.
+
 Cette liste sert à vérifier un set acheté d'occasion ou à préparer une commande de pièces de remplacement. Elle n'existe pas pour les sets saisis à la main.
 
 La liste des pièces manquantes s'exporte en fichier « Wanted List » de BrickLink. Il suffit d'importer ce fichier sur BrickLink pour trouver les vendeurs et commander les pièces.

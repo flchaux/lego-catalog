@@ -11,7 +11,7 @@ Lire les deux documents en entier avant toute évolution.
 
 ## État
 
-Les six lots du cahier des charges sont livrés (version v1.0.0). Les points ouverts ont été tranchés avec l'utilisateur (voir la fin du cahier des charges).
+Les six lots du cahier des charges sont livrés (version v1.0.0). Les points ouverts ont été tranchés avec l'utilisateur (voir la fin du cahier des charges). Version v1.1.0 : tri de l'inventaire (couleur par défaut, nom, référence, quantité prévue, manquantes en premier), dans `lib/features/inventaire/inventory_sort.dart`.
 
 ## Méthode de travail
 

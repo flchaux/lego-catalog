@@ -4,7 +4,7 @@ publish_to: 'none'
 
 # La version affichée et le numéro de build Android (versionCode).
 # Le workflow GitHub remplace ces valeurs à partir du tag (v1.2.3 -> 1.2.3+10203).
-version: 1.0.0+10000
+version: 1.1.0+10100
 
 environment:
   sdk: ^3.14.0

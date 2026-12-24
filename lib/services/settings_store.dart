@@ -13,6 +13,7 @@ class AppSettings {
     this.sortField = 'numero',
     this.sortAscending = true,
     this.statusFilter = 'possede',
+    this.inventorySort = 'couleur',
   });
 
   /// Clé API Rebrickable (inventaires, nombre de minifigs).
@@ -31,6 +32,9 @@ class AppSettings {
   /// Statut affiché : possede, souhaite, vendu, tous.
   final String statusFilter;
 
+  /// Tri de l'inventaire : couleur, nom, reference, quantite, manquantes.
+  final String inventorySort;
+
   bool get hasRebrickableKey => rebrickableKey.trim().isNotEmpty;
   bool get hasBricksetKey => bricksetKey.trim().isNotEmpty;
 
@@ -41,6 +45,7 @@ class AppSettings {
     String? sortField,
     bool? sortAscending,
     String? statusFilter,
+    String? inventorySort,
   }) => AppSettings(
     rebrickableKey: rebrickableKey ?? this.rebrickableKey,
     bricksetKey: bricksetKey ?? this.bricksetKey,
@@ -48,6 +53,7 @@ class AppSettings {
     sortField: sortField ?? this.sortField,
     sortAscending: sortAscending ?? this.sortAscending,
     statusFilter: statusFilter ?? this.statusFilter,
+    inventorySort: inventorySort ?? this.inventorySort,
   );
 
   Map<String, Object?> toJson() => {
@@ -57,6 +63,7 @@ class AppSettings {
     'sort_field': sortField,
     'sort_ascending': sortAscending,
     'status_filter': statusFilter,
+    'inventory_sort': inventorySort,
   };
 
   factory AppSettings.fromJson(Map<String, Object?> json) {
@@ -68,6 +75,7 @@ class AppSettings {
       sortField: json['sort_field'] as String? ?? d.sortField,
       sortAscending: json['sort_ascending'] as bool? ?? d.sortAscending,
       statusFilter: json['status_filter'] as String? ?? d.statusFilter,
+      inventorySort: json['inventory_sort'] as String? ?? d.inventorySort,
     );
   }
 }
